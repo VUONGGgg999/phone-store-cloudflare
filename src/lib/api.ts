@@ -1,6 +1,15 @@
 import type { OrderStatus } from '../types';
 
 export const TURNSTILE_SITE_KEY = '0x4AAAAAAG93GaVkPaXPVv4U';
+export const ASSET_VERSION = '20261223v2';
+
+export function assetUrl(path?: string | null): string {
+  if (!path) return '';
+  if (path.startsWith('/images/')) {
+    return `${path}${path.includes('?') ? '&' : '?'}v=${ASSET_VERSION}`;
+  }
+  return path;
+}
 
 export const ORDER_STATUS_META: Record<OrderStatus, { label: string; badgeClass: string }> = {
   PENDING: { label: 'Chờ xác nhận', badgeClass: 'bg-amber-100 text-amber-800' },

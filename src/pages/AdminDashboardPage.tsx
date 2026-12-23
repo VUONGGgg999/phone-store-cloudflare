@@ -16,7 +16,7 @@ import {
   Pencil,
   X,
 } from 'lucide-react';
-import { apiFetch, formatVND, ORDER_STATUS_META } from '../lib/api';
+import { apiFetch, assetUrl, formatVND, ORDER_STATUS_META } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import type { Category, Order, OrderStatus, Product } from '../types';
 
@@ -430,7 +430,7 @@ export function AdminDashboardPage() {
                     return (
                       <tr key={p.id} className="hover:bg-slate-50">
                         <td className="px-4 py-3 flex items-center gap-3">
-                          <img src={p.image_url} alt={p.name} className="h-10 w-10 object-contain" />
+                          <img src={assetUrl(p.image_url)} alt={p.name} className="h-10 w-10 object-contain" />
                           <span className="font-bold text-slate-900">{p.name}</span>
                         </td>
                         <td className="px-4 py-3 text-slate-600">{p.category_name}</td>

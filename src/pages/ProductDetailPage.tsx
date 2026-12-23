@@ -11,7 +11,7 @@ import {
   Gift,
   Truck,
 } from 'lucide-react';
-import { apiFetch, formatVND } from '../lib/api';
+import { apiFetch, assetUrl, formatVND } from '../lib/api';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { ProductCard } from './HomePage';
@@ -129,7 +129,7 @@ export function ProductDetailPage() {
                 )}
                 <img
                   key={activeImage}
-                  src={activeImage}
+                  src={assetUrl(activeImage)}
                   alt={`${product.name}${selectedVariant ? ` - ${selectedVariant.color}` : ''}`}
                   className="mx-auto h-80 w-full object-contain transition-all duration-300 ease-out"
                 />

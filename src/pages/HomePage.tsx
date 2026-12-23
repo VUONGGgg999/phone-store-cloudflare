@@ -14,7 +14,7 @@ import {
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
-import { apiFetch, formatVND } from '../lib/api';
+import { apiFetch, assetUrl, formatVND } from '../lib/api';
 import type { Category, Product } from '../types';
 
 const PAGE_SIZE = 12;
@@ -160,7 +160,7 @@ export function HomePage() {
                   className="group rounded-2xl bg-white/10 p-4 backdrop-blur-md ring-1 ring-white/15 hover:bg-white/15 transition"
                 >
                   <img
-                    src={p.image_url}
+                    src={assetUrl(p.image_url)}
                     alt={p.name}
                     className="mx-auto h-36 w-32 object-contain transition-transform group-hover:scale-105"
                   />
@@ -475,7 +475,7 @@ export function ProductCard({ product }: { product: Product }) {
           </span>
         )}
         <img
-          src={product.image_url}
+          src={assetUrl(product.image_url)}
           alt={product.name}
           className="h-38 sm:h-40 w-full object-contain transition-transform duration-300 group-hover:scale-105"
         />

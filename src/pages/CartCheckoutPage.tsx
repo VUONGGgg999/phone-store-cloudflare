@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { Trash2, Plus, Minus, ShoppingBag, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
-import { apiFetch, formatVND } from '../lib/api';
+import { apiFetch, assetUrl, formatVND } from '../lib/api';
 import { TurnstileWidget } from '../components/TurnstileWidget';
 import type { Order } from '../types';
 
@@ -139,7 +139,7 @@ export function CartCheckoutPage() {
               className="flex items-center gap-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
             >
               <img
-                src={item.imageUrl}
+                src={assetUrl(item.imageUrl)}
                 alt={item.productName}
                 className="h-20 w-20 rounded-xl bg-slate-50 object-contain p-1"
               />
