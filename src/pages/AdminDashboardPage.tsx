@@ -16,7 +16,7 @@ import {
   Pencil,
   X,
 } from 'lucide-react';
-import { apiFetch, formatVND } from '../lib/api';
+import { apiFetch, formatVND, ORDER_STATUS_META } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import type { Category, Order, OrderStatus, Product } from '../types';
 
@@ -38,14 +38,6 @@ interface StatsData {
     product_name: string;
   }>;
 }
-
-const ORDER_STATUS_BADGE: Record<OrderStatus, string> = {
-  PENDING: 'bg-amber-100 text-amber-800',
-  CONFIRMED: 'bg-blue-100 text-blue-800',
-  SHIPPING: 'bg-purple-100 text-purple-800',
-  COMPLETED: 'bg-emerald-100 text-emerald-800',
-  CANCELLED: 'bg-red-100 text-red-700',
-};
 
 export function AdminDashboardPage() {
   const { user, logout } = useAuth();
@@ -195,7 +187,7 @@ export function AdminDashboardPage() {
             A
           </div>
           <div>
-            <div className="text-sm font-bold text-white">VuongMobile Admin</div>
+            <div className="text-sm font-bold text-white">Quản trị VuongMobile</div>
             <div className="text-[11px] text-slate-400 truncate max-w-40">{user?.email}</div>
           </div>
         </div>
@@ -208,7 +200,7 @@ export function AdminDashboardPage() {
             }`}
           >
             <LayoutDashboard className="h-4 w-4" />
-            Tổng quan (Dashboard)
+            Tổng quan
           </button>
           <button
             onClick={() => setTab('products')}
@@ -498,7 +490,7 @@ export function AdminDashboardPage() {
               {categories.map((c) => (
                 <div key={c.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
                   <div className="font-bold text-slate-900">{c.name}</div>
-                  <div className="text-xs font-mono text-slate-400">slug: {c.slug}</div>
+                  <div className="text-xs text-slate-400">Mã định danh: {c.slug}</div>
                   <div className="mt-1 text-xs text-slate-600">{c.description}</div>
                 </div>
               ))}
@@ -520,7 +512,7 @@ export function AdminDashboardPage() {
                     className="rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm"
                   />
                 </div>
-                {['', 'PENDING', 'CONFIRMED', 'SHIPPING', 'COMPLETED', 'CANCELLED'].map((st) => (
+                {(['', 'PENDING', 'CONFIRMED', 'SHIPPING', 'COMPLETED', 'CANCELLED'] as const).map((st) => (
                   <button
                     key={st || 'ALL'}
                     onClick={() => setStatusFilter(st)}
@@ -530,7 +522,7 @@ export function AdminDashboardPage() {
                         : 'bg-white border border-slate-200 text-slate-600'
                     }`}
                   >
-                    {st || 'Tất cả'}
+                    {st ? ORDER_STATUS_META[st].label : 'Tất cả'}
                   </button>
                 ))}
               </div>
@@ -544,10 +536,10 @@ export function AdminDashboardPage() {
                       <span className="font-mono font-bold text-slate-900">{o.id}</span>
                       <span
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                          ORDER_STATUS_BADGE[o.status]
+                          ORDER_STATUS_META[o.status].badgeClass
                         }`}
                       >
-                        {o.status}
+                        {ORDER_STATUS_META[o.status].label}
                       </span>
                       <span className="text-xs text-slate-500">{o.user_email}</span>
                     </div>
@@ -559,11 +551,11 @@ export function AdminDashboardPage() {
                         onChange={(e) => handleOrderStatus(o.id, e.target.value as OrderStatus)}
                         className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold"
                       >
-                        <option value="PENDING">PENDING</option>
-                        <option value="CONFIRMED">CONFIRMED</option>
-                        <option value="SHIPPING">SHIPPING</option>
-                        <option value="COMPLETED">COMPLETED</option>
-                        <option value="CANCELLED">CANCELLED</option>
+                        <option value="PENDING">Chờ xác nhận</option>
+                        <option value="CONFIRMED">Đã xác nhận</option>
+                        <option value="SHIPPING">Đang giao hàng</option>
+                        <option value="COMPLETED">Hoàn thành</option>
+                        <option value="CANCELLED">Đã hủy</option>
                       </select>
                     </div>
                   </div>
@@ -697,7 +689,7 @@ function VariantEditRow({
           <div className="font-bold text-slate-900">
             {variant.color} • {variant.ram}/{variant.storage}
           </div>
-          <div className="font-mono text-slate-400">{variant.sku}</div>
+          <div className="font-mono text-slate-400">Mã: {variant.sku}</div>
         </div>
       </div>
 

@@ -43,7 +43,10 @@ export function ProfilePage() {
           <div>
             <h1 className="text-xl font-extrabold text-slate-900">{user.full_name}</h1>
             <p className="text-xs text-slate-500">
-              {user.email} • Vai trò: <span className="font-semibold uppercase">{user.role}</span>
+              {user.email} • Vai trò:{' '}
+              <span className="font-semibold">
+                {user.role === 'admin' ? 'Quản trị viên' : 'Khách hàng'}
+              </span>
             </p>
           </div>
         </div>

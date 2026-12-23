@@ -173,7 +173,7 @@ export function ProductDetailPage() {
                       )}
                   </div>
                   <div className="mt-1.5 text-xs text-slate-500">
-                    SKU: <span className="font-mono font-semibold text-slate-700">{selectedVariant.sku}</span>{' '}
+                    Mã sản phẩm: <span className="font-mono font-semibold text-slate-700">{selectedVariant.sku}</span>{' '}
                     •{' '}
                     <span
                       className={
@@ -253,7 +253,7 @@ export function ProductDetailPage() {
                       className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 py-3.5 text-sm font-bold text-white shadow-sm hover:bg-amber-600 transition"
                     >
                       <Pencil className="h-4 w-4" />
-                      Chỉnh sửa sản phẩm này trong Admin
+                      Chỉnh sửa sản phẩm này
                     </Link>
                   </div>
                 ) : (

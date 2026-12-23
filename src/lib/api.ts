@@ -1,4 +1,14 @@
+import type { OrderStatus } from '../types';
+
 export const TURNSTILE_SITE_KEY = '0x4AAAAAAG93GaVkPaXPVv4U';
+
+export const ORDER_STATUS_META: Record<OrderStatus, { label: string; badgeClass: string }> = {
+  PENDING: { label: 'Chờ xác nhận', badgeClass: 'bg-amber-100 text-amber-800' },
+  CONFIRMED: { label: 'Đã xác nhận', badgeClass: 'bg-blue-100 text-blue-800' },
+  SHIPPING: { label: 'Đang giao hàng', badgeClass: 'bg-purple-100 text-purple-800' },
+  COMPLETED: { label: 'Hoàn thành', badgeClass: 'bg-emerald-100 text-emerald-800' },
+  CANCELLED: { label: 'Đã hủy', badgeClass: 'bg-red-100 text-red-700' },
+};
 
 export function formatVND(amount: number): string {
   return new Intl.NumberFormat('vi-VN', {

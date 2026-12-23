@@ -140,7 +140,7 @@ adminRoutes.post('/products', async (c) => {
       body.slug.trim().toLowerCase(),
       body.description?.trim() || '',
       JSON.stringify(body.specs || {}),
-      body.imageUrl?.trim() || '/images/iphone-16-pro.svg',
+      body.imageUrl?.trim() || '/images/phones/iphone-16-pro.jpg',
       body.isFeatured ? 1 : 0
     ),
   ];

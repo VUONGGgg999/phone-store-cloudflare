@@ -77,7 +77,7 @@ productRoutes.get('/categories', async (c) => {
 });
 
 productRoutes.get('/featured', async (c) => {
-  const cacheKey = 'v2:cache:products:featured';
+  const cacheKey = 'v3:cache:products:featured';
   const cached = await c.env.CACHE_KV.get(cacheKey);
   if (cached) {
     c.header('X-Cache', 'HIT');
@@ -115,7 +115,7 @@ productRoutes.get('/', async (c) => {
   const sort = c.req.query('sort') || 'featured';
 
   const ver = await getProductsCacheVersion(c.env.CACHE_KV);
-  const cacheKey = `v2:cache:products:list:v${ver}:${q}:${brand}:${minPrice ?? ''}:${maxPrice ?? ''}:${ram}:${storage}:${sort}`;
+  const cacheKey = `v3:cache:products:list:v${ver}:${q}:${brand}:${minPrice ?? ''}:${maxPrice ?? ''}:${ram}:${storage}:${sort}`;
   const cached = await c.env.CACHE_KV.get(cacheKey);
   if (cached) {
     c.header('X-Cache', 'HIT');
@@ -181,7 +181,7 @@ productRoutes.get('/', async (c) => {
 
 productRoutes.get('/:id', async (c) => {
   const id = c.req.param('id');
-  const cacheKey = `v2:cache:product:${id}`;
+  const cacheKey = `v3:cache:product:${id}`;
   const cached = await c.env.CACHE_KV.get(cacheKey);
   if (cached) {
     c.header('X-Cache', 'HIT');

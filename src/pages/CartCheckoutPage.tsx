@@ -79,7 +79,7 @@ export function CartCheckoutPage() {
             Mã đơn hàng: <span className="font-mono font-bold text-blue-600">{createdOrder.id}</span>
           </p>
           <p className="mt-1 text-xs text-slate-400">
-            Idempotency-Key: <span className="font-mono">{createdOrder.idempotency_key}</span>
+            Mã chống trùng đơn: <span className="font-mono">{createdOrder.idempotency_key}</span>
           </p>
           <div className="mt-6 rounded-2xl bg-slate-50 p-4 text-left text-sm space-y-2">
             <div className="flex justify-between">
@@ -250,7 +250,7 @@ export function CartCheckoutPage() {
             </div>
 
             <div className="rounded-xl bg-slate-50 p-3 text-xs text-slate-500">
-              Khóa chống trùng đơn (Idempotency-Key):{' '}
+              Mã chống trùng đơn:{' '}
               <span className="font-mono text-slate-700">{idempotencyKey.slice(0, 18)}...</span>
             </div>
 

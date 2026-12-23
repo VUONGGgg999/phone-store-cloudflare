@@ -1,17 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Package, XCircle } from 'lucide-react';
-import { apiFetch, formatVND } from '../lib/api';
+import { apiFetch, formatVND, ORDER_STATUS_META } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import type { Order, OrderStatus } from '../types';
-
-const STATUS_META: Record<OrderStatus, { label: string; color: string }> = {
-  PENDING: { label: 'Chờ xác nhận', color: 'bg-amber-100 text-amber-800' },
-  CONFIRMED: { label: 'Đã xác nhận', color: 'bg-blue-100 text-blue-800' },
-  SHIPPING: { label: 'Đang giao hàng', color: 'bg-purple-100 text-purple-800' },
-  COMPLETED: { label: 'Hoàn thành', color: 'bg-emerald-100 text-emerald-800' },
-  CANCELLED: { label: 'Đã hủy', color: 'bg-red-100 text-red-700' },
-};
+import type { Order } from '../types';
 
 export function OrdersPage() {
   const { user } = useAuth();
@@ -78,7 +70,7 @@ export function OrdersPage() {
       ) : (
         <div className="space-y-4">
           {orders.map((o) => {
-            const st = STATUS_META[o.status] || STATUS_META.PENDING;
+            const st = ORDER_STATUS_META[o.status] || ORDER_STATUS_META.PENDING;
             return (
               <div key={o.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -87,7 +79,7 @@ export function OrdersPage() {
                     <span className="ml-3 text-xs text-slate-400">{o.created_at}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className={`rounded-full px-3 py-1 text-xs font-bold ${st.color}`}>
+                    <span className={`rounded-full px-3 py-1 text-xs font-bold ${st.badgeClass}`}>
                       {st.label}
                     </span>
                     {o.status === 'PENDING' && (

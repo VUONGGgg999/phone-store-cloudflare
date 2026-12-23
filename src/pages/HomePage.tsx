@@ -223,7 +223,7 @@ export function HomePage() {
               <div className="flex items-center gap-2.5">
                 <Flame className="h-6 w-6 text-yellow-300 fill-yellow-300" />
                 <h2 className="text-xl font-extrabold tracking-tight uppercase">
-                  Flash Sale • Ưu đãi nổi bật
+                  Giảm giá sốc • Ưu đãi nổi bật
                 </h2>
               </div>
               <div className="flex items-center gap-2 text-xs font-bold">
@@ -299,8 +299,8 @@ export function HomePage() {
             </div>
 
             {cacheHeader && (
-              <span className="self-start lg:self-auto rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-mono text-slate-500">
-                KV Cache: {cacheHeader} • {products.length} sản phẩm
+              <span className="self-start lg:self-auto rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-500">
+                Bộ nhớ đệm biên: {cacheHeader === 'HIT' ? 'Trúng (HIT)' : 'Mới (MISS)'} • {products.length} sản phẩm
               </span>
             )}
           </div>
@@ -461,7 +461,7 @@ export function ProductCard({ product }: { product: Product }) {
       to={`/products/${product.id}`}
       className="group flex flex-col rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-4 shadow-xs transition hover:-translate-y-1 hover:border-blue-300 hover:shadow-lg"
     >
-      <div className="relative mb-3 flex h-44 sm:h-48 items-center justify-center rounded-xl bg-slate-50 p-3 overflow-hidden">
+      <div className="relative mb-3 flex h-44 sm:h-48 items-center justify-center rounded-xl bg-white p-2 overflow-hidden">
         {discount > 0 && (
           <span className="absolute left-2 top-2 z-10 rounded-lg bg-red-600 px-2 py-0.5 text-[11px] font-extrabold text-white shadow-xs">
             -{discount}%
