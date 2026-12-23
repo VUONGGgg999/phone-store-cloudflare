@@ -17,6 +17,9 @@ interface ProductRow {
   description: string;
   specs_json: string;
   image_url: string;
+  badge: string | null;
+  rating: number;
+  sold_count: number;
   is_featured: number;
   is_active: number;
   created_at: string;
@@ -74,7 +77,7 @@ productRoutes.get('/categories', async (c) => {
 });
 
 productRoutes.get('/featured', async (c) => {
-  const cacheKey = 'cache:products:featured';
+  const cacheKey = 'v2:cache:products:featured';
   const cached = await c.env.CACHE_KV.get(cacheKey);
   if (cached) {
     c.header('X-Cache', 'HIT');
@@ -91,7 +94,7 @@ productRoutes.get('/featured', async (c) => {
      LEFT JOIN product_variants v ON p.id = v.product_id
      WHERE p.is_active = 1 AND p.is_featured = 1
      GROUP BY p.id
-     ORDER BY p.created_at DESC
+     ORDER BY p.sold_count DESC, p.created_at DESC
      LIMIT 8`
   ).all<ProductRow>();
 
@@ -109,10 +112,10 @@ productRoutes.get('/', async (c) => {
   const maxPrice = c.req.query('maxPrice') ? Number(c.req.query('maxPrice')) : null;
   const ram = (c.req.query('ram') || '').trim();
   const storage = (c.req.query('storage') || '').trim();
-  const sort = c.req.query('sort') || 'newest';
+  const sort = c.req.query('sort') || 'featured';
 
   const ver = await getProductsCacheVersion(c.env.CACHE_KV);
-  const cacheKey = `cache:products:list:v${ver}:${q}:${brand}:${minPrice ?? ''}:${maxPrice ?? ''}:${ram}:${storage}:${sort}`;
+  const cacheKey = `v2:cache:products:list:v${ver}:${q}:${brand}:${minPrice ?? ''}:${maxPrice ?? ''}:${ram}:${storage}:${sort}`;
   const cached = await c.env.CACHE_KV.get(cacheKey);
   if (cached) {
     c.header('X-Cache', 'HIT');
@@ -148,9 +151,11 @@ productRoutes.get('/', async (c) => {
     params.push(maxPrice);
   }
 
-  let orderBy = 'p.created_at DESC';
-  if (sort === 'price_asc') orderBy = 'min_price ASC';
+  let orderBy = 'p.is_featured DESC, p.sold_count DESC, p.created_at DESC';
+  if (sort === 'newest') orderBy = 'p.created_at DESC';
+  else if (sort === 'price_asc') orderBy = 'min_price ASC';
   else if (sort === 'price_desc') orderBy = 'min_price DESC';
+  else if (sort === 'bestseller') orderBy = 'p.sold_count DESC';
 
   const sql = `
     SELECT p.*, c.name AS category_name, c.slug AS category_slug,
@@ -176,7 +181,7 @@ productRoutes.get('/', async (c) => {
 
 productRoutes.get('/:id', async (c) => {
   const id = c.req.param('id');
-  const cacheKey = `cache:product:${id}`;
+  const cacheKey = `v2:cache:product:${id}`;
   const cached = await c.env.CACHE_KV.get(cacheKey);
   if (cached) {
     c.header('X-Cache', 'HIT');
@@ -202,7 +207,25 @@ productRoutes.get('/:id', async (c) => {
   }
 
   const [enriched] = await attachVariants(c.env.DB, [product]);
-  const payload = { product: enriched };
+
+  const relatedRes = await c.env.DB.prepare(
+    `SELECT p.*, c.name AS category_name, c.slug AS category_slug,
+            COALESCE(MIN(v.price), 0) AS min_price,
+            COALESCE(MAX(v.price), 0) AS max_price,
+            COALESCE(SUM(v.stock), 0) AS total_stock
+     FROM products p
+     JOIN categories c ON p.category_id = c.id
+     LEFT JOIN product_variants v ON p.id = v.product_id
+     WHERE p.category_id = ? AND p.id != ? AND p.is_active = 1
+     GROUP BY p.id
+     ORDER BY p.sold_count DESC
+     LIMIT 4`
+  )
+    .bind(product.category_id, product.id)
+    .all<ProductRow>();
+
+  const related = await attachVariants(c.env.DB, relatedRes.results);
+  const payload = { product: enriched, related };
   await c.env.CACHE_KV.put(cacheKey, JSON.stringify(payload), { expirationTtl: 300 });
   c.header('X-Cache', 'MISS');
   return c.json(payload);

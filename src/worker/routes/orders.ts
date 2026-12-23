@@ -15,6 +15,9 @@ interface OrderItemInput {
 
 orderRoutes.post('/', rateLimit('auth_order', 10, 60), async (c) => {
   const user = c.get('user');
+  if (user.role === 'admin') {
+    return c.json({ error: 'Tài khoản quản trị viên không được phép đặt hàng' }, 403);
+  }
   const body = await c.req.json<{
     shippingName?: string;
     shippingPhone?: string;

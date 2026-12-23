@@ -8,10 +8,13 @@ export const adminRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>(
 adminRoutes.use('*', requireAuth, requireAdmin);
 
 adminRoutes.get('/stats', async (c) => {
-  const [revenueRow, statusRes, topProductsRes, lowStockRes] = await Promise.all([
+  const [revenueRow, countRow, statusRes, topProductsRes, brandRevenueRes, lowStockRes] = await Promise.all([
     c.env.DB.prepare(
       "SELECT COALESCE(SUM(total_amount), 0) AS total_revenue, COUNT(*) AS valid_orders FROM orders WHERE status != 'CANCELLED'"
     ).first<{ total_revenue: number; valid_orders: number }>(),
+    c.env.DB.prepare(
+      'SELECT (SELECT COUNT(*) FROM products WHERE is_active = 1) AS total_products, (SELECT COUNT(*) FROM product_variants) AS total_variants'
+    ).first<{ total_products: number; total_variants: number }>(),
     c.env.DB.prepare('SELECT status, COUNT(*) AS count FROM orders GROUP BY status').all<{
       status: string;
       count: number;
@@ -22,8 +25,18 @@ adminRoutes.get('/stats', async (c) => {
        JOIN orders o ON oi.order_id = o.id
        WHERE o.status != 'CANCELLED'
        GROUP BY oi.product_name
-       ORDER BY total_sold DESC
-       LIMIT 5`
+       ORDER BY revenue DESC
+       LIMIT 6`
+    ).all(),
+    c.env.DB.prepare(
+      `SELECT c.name AS brand_name, COALESCE(SUM(oi.unit_price * oi.quantity), 0) AS revenue, COALESCE(SUM(oi.quantity), 0) AS units_sold
+       FROM categories c
+       LEFT JOIN products p ON p.category_id = c.id
+       LEFT JOIN product_variants v ON v.product_id = p.id
+       LEFT JOIN order_items oi ON oi.variant_id = v.id
+       LEFT JOIN orders o ON oi.order_id = o.id AND o.status != 'CANCELLED'
+       GROUP BY c.id
+       ORDER BY revenue DESC`
     ).all(),
     c.env.DB.prepare(
       `SELECT v.id, v.sku, v.color, v.ram, v.storage, v.stock, p.name AS product_name
@@ -31,15 +44,18 @@ adminRoutes.get('/stats', async (c) => {
        JOIN products p ON v.product_id = p.id
        WHERE v.stock <= 5 AND p.is_active = 1
        ORDER BY v.stock ASC
-       LIMIT 10`
+       LIMIT 12`
     ).all(),
   ]);
 
   return c.json({
     totalRevenue: revenueRow?.total_revenue ?? 0,
     validOrders: revenueRow?.valid_orders ?? 0,
+    totalProducts: countRow?.total_products ?? 0,
+    totalVariants: countRow?.total_variants ?? 0,
     ordersByStatus: statusRes.results,
     topProducts: topProductsRes.results,
+    brandRevenue: brandRevenueRes.results,
     lowStockVariants: lowStockRes.results,
   });
 });

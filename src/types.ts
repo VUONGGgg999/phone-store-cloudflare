@@ -38,6 +38,9 @@ export interface Product {
   description: string;
   specs: Record<string, string>;
   image_url: string;
+  badge?: string | null;
+  rating?: number;
+  sold_count?: number;
   is_featured: number;
   is_active: number;
   min_price: number;

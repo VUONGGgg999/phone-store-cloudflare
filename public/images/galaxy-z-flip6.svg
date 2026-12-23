@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 380" width="320" height="380">
+  <defs>
+    <linearGradient id="body" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#facc15"/>
+      <stop offset="100%" stop-color="#ca8a04"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#422006"/>
+      <stop offset="100%" stop-color="#fde047"/>
+    </linearGradient>
+    <filter id="shadow" x="-15%" y="-10%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="14" stdDeviation="12" flood-color="#0f172a" flood-opacity="0.22"/>
+    </filter>
+  </defs>
+  <rect width="320" height="380" rx="28" fill="#f8fafc"/>
+  <g filter="url(#shadow)">
+    <rect x="64" y="24" width="192" height="332" rx="34" fill="url(#body)" stroke="#a16207" stroke-width="4"/>
+    <rect x="70" y="30" width="180" height="320" rx="30" fill="url(#screen)" opacity="0.25"/>
+  </g>
+  <rect x="74" y="42" width="152" height="118" rx="18" fill="#09090b" stroke="#3f3f46" stroke-width="2"/>
+      <circle cx="102" cy="68" r="12" fill="#18181b" stroke="#71717a" stroke-width="2"/><circle cx="102" cy="68" r="5" fill="#38bdf8"/>
+      <circle cx="136" cy="68" r="12" fill="#18181b" stroke="#71717a" stroke-width="2"/><circle cx="136" cy="68" r="5" fill="#38bdf8"/>
+  <rect x="122" y="36" width="76" height="8" rx="4" fill="#09090b" opacity="0.45"/>
+  <text x="160" y="268" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="800" letter-spacing="2" fill="#ffffff" opacity="0.92">SAMSUNG</text>
+  <text x="160" y="290" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="600" fill="#fef08a">Galaxy Z Flip6</text>
+  <rect x="132" y="334" width="56" height="4" rx="2" fill="#ffffff" opacity="0.45"/>
+</svg>
