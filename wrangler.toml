@@ -1,0 +1,30 @@
+name = "phone-store-cloudflare"
+main = "src/worker/index.ts"
+compatibility_date = "2025-05-01"
+workers_dev = true
+
+routes = [
+  { pattern = "vuong-ty.id.vn", custom_domain = true },
+  { pattern = "www.vuong-ty.id.vn", custom_domain = true }
+]
+
+[assets]
+directory = "dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[vars]
+ENVIRONMENT = "production"
+APP_VERSION = "1.0.0"
+TURNSTILE_SITE_KEY = "0x4AAAAAAG93GaVkPaXPVv4U"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "phonestore-db"
+database_id = "f76c71cd-0c25-41d1-9578-bda5c2e80907"
+migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "CACHE_KV"
+id = "0e6172c02ac54fe2ba59fba17ad168bc"
