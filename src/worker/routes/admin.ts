@@ -121,6 +121,7 @@ adminRoutes.post('/products', async (c) => {
       price: number;
       originalPrice?: number;
       stock: number;
+      imageUrl?: string;
     }>;
   }>().catch(() => null);
 
@@ -129,6 +130,7 @@ adminRoutes.post('/products', async (c) => {
   }
 
   const productId = `prod-${crypto.randomUUID().slice(0, 8)}`;
+  const defaultImg = body.imageUrl?.trim() || '/images/phones/iphone-16-pro.jpg';
   const stmts: D1PreparedStatement[] = [
     c.env.DB.prepare(
       `INSERT INTO products (id, category_id, name, slug, description, specs_json, image_url, is_featured, is_active)
@@ -140,7 +142,7 @@ adminRoutes.post('/products', async (c) => {
       body.slug.trim().toLowerCase(),
       body.description?.trim() || '',
       JSON.stringify(body.specs || {}),
-      body.imageUrl?.trim() || '/images/phones/iphone-16-pro.jpg',
+      defaultImg,
       body.isFeatured ? 1 : 0
     ),
   ];
@@ -148,8 +150,8 @@ adminRoutes.post('/products', async (c) => {
   for (const v of body.variants) {
     stmts.push(
       c.env.DB.prepare(
-        `INSERT INTO product_variants (id, product_id, sku, color, color_hex, ram, storage, price, original_price, stock)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO product_variants (id, product_id, sku, color, color_hex, ram, storage, price, original_price, stock, image_url)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       ).bind(
         `var-${crypto.randomUUID().slice(0, 8)}`,
         productId,
@@ -160,7 +162,8 @@ adminRoutes.post('/products', async (c) => {
         v.storage.trim(),
         Number(v.price),
         v.originalPrice ? Number(v.originalPrice) : null,
-        Math.max(0, Number(v.stock))
+        Math.max(0, Number(v.stock)),
+        v.imageUrl?.trim() || defaultImg
       )
     );
   }
@@ -214,25 +217,40 @@ adminRoutes.delete('/products/:id', async (c) => {
 
 adminRoutes.patch('/variants/:id', async (c) => {
   const id = c.req.param('id');
-  const body = await c.req.json<{ price?: number; stock?: number }>().catch(() => null);
+  const body = await c.req
+    .json<{ price?: number; originalPrice?: number | null; stock?: number; imageUrl?: string | null }>()
+    .catch(() => null);
   if (!body) return c.json({ error: 'Dữ liệu không hợp lệ.' }, 400);
 
-  const variant = await c.env.DB.prepare('SELECT product_id FROM product_variants WHERE id = ?')
+  const variant = await c.env.DB.prepare('SELECT product_id, price FROM product_variants WHERE id = ?')
     .bind(id)
-    .first<{ product_id: string }>();
+    .first<{ product_id: string; price: number }>();
   if (!variant) return c.json({ error: 'Không tìm thấy phiên bản.' }, 404);
 
   if (body.stock !== undefined && body.stock < 0) {
     return c.json({ error: 'Tồn kho không được nhỏ hơn 0.' }, 400);
   }
 
+  const nextPrice = body.price !== undefined ? Number(body.price) : variant.price;
+  if (body.originalPrice !== undefined && body.originalPrice !== null && Number(body.originalPrice) < nextPrice) {
+    return c.json({ error: 'Giá gốc phải lớn hơn hoặc bằng giá bán.' }, 400);
+  }
+
   await c.env.DB.prepare(
     `UPDATE product_variants
      SET price = COALESCE(?, price),
-         stock = COALESCE(?, stock)
+         original_price = COALESCE(?, original_price),
+         stock = COALESCE(?, stock),
+         image_url = COALESCE(?, image_url)
      WHERE id = ?`
   )
-    .bind(body.price !== undefined ? Number(body.price) : null, body.stock !== undefined ? Number(body.stock) : null, id)
+    .bind(
+      body.price !== undefined ? Number(body.price) : null,
+      body.originalPrice !== undefined ? (body.originalPrice === null ? null : Number(body.originalPrice)) : null,
+      body.stock !== undefined ? Number(body.stock) : null,
+      body.imageUrl !== undefined ? body.imageUrl?.trim() || null : null,
+      id
+    )
     .run();
 
   await invalidateProductCaches(c.env, [variant.product_id]);

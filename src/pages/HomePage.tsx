@@ -449,8 +449,10 @@ export function HomePage() {
 export function ProductCard({ product }: { product: Product }) {
   const firstVariant = product.variants[0];
   const discount =
-    firstVariant?.original_price && firstVariant.original_price > product.min_price
-      ? Math.round(((firstVariant.original_price - product.min_price) / firstVariant.original_price) * 100)
+    firstVariant?.original_price && firstVariant.original_price > firstVariant.price
+      ? Math.round(
+          ((firstVariant.original_price - firstVariant.price) / firstVariant.original_price) * 100
+        )
       : 0;
 
   const screenSpec = product.specs['Màn hình']?.split(' ').slice(0, 2).join(' ') || '';

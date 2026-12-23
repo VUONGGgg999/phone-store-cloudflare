@@ -65,6 +65,8 @@ export function ProductDetailPage() {
     );
   }
 
+  const activeImage = selectedVariant?.image_url || product.image_url;
+
   const discount =
     selectedVariant?.original_price && selectedVariant.original_price > selectedVariant.price
       ? Math.round(
@@ -79,7 +81,7 @@ export function ProductDetailPage() {
       variantId: selectedVariant.id,
       productId: product.id,
       productName: product.name,
-      imageUrl: product.image_url,
+      imageUrl: activeImage,
       color: selectedVariant.color,
       ram: selectedVariant.ram,
       storage: selectedVariant.storage,
@@ -112,14 +114,24 @@ export function ProductDetailPage() {
             <div className="sticky top-24 space-y-4">
               <div className="relative rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
                 {product.badge && (
-                  <span className="absolute left-5 top-5 rounded-xl bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
+                  <span className="absolute left-5 top-5 z-10 rounded-xl bg-blue-50 px-3 py-1 text-xs font-bold text-blue-700">
                     {product.badge}
                   </span>
                 )}
+                {selectedVariant && (
+                  <span className="absolute right-5 top-5 z-10 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-700">
+                    <span
+                      className="h-3 w-3 rounded-full border border-slate-300"
+                      style={{ backgroundColor: selectedVariant.color_hex }}
+                    />
+                    {selectedVariant.color}
+                  </span>
+                )}
                 <img
-                  src={product.image_url}
-                  alt={product.name}
-                  className="mx-auto h-80 w-full object-contain"
+                  key={activeImage}
+                  src={activeImage}
+                  alt={`${product.name}${selectedVariant ? ` - ${selectedVariant.color}` : ''}`}
+                  className="mx-auto h-80 w-full object-contain transition-all duration-300 ease-out"
                 />
               </div>
 
@@ -160,7 +172,7 @@ export function ProductDetailPage() {
                     <span className="text-3xl font-extrabold text-red-600">
                       {formatVND(selectedVariant.price)}
                     </span>
-                    {selectedVariant.original_price &&
+                    {selectedVariant.original_price !== null &&
                       selectedVariant.original_price > selectedVariant.price && (
                         <>
                           <span className="text-base text-slate-400 line-through">

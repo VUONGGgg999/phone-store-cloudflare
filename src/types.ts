@@ -26,6 +26,7 @@ export interface ProductVariant {
   price: number;
   original_price: number | null;
   stock: number;
+  image_url?: string | null;
 }
 
 export interface Product {

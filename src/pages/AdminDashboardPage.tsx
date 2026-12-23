@@ -99,10 +99,16 @@ export function AdminDashboardPage() {
     }
   }, [user, statusFilter]);
 
-  const handleUpdateVariant = async (variantId: string, price: number, stock: number) => {
+  const handleUpdateVariant = async (
+    variantId: string,
+    price: number,
+    originalPrice: number | null,
+    stock: number,
+    imageUrl: string
+  ) => {
     await apiFetch(`/api/admin/variants/${variantId}`, {
       method: 'PATCH',
-      body: JSON.stringify({ price, stock }),
+      body: JSON.stringify({ price, originalPrice, stock, imageUrl }),
     });
     await loadAll();
   };
@@ -666,55 +672,91 @@ function VariantEditRow({
   onSave,
 }: {
   variant: Product['variants'][number];
-  onSave: (id: string, price: number, stock: number) => Promise<void>;
+  onSave: (
+    id: string,
+    price: number,
+    originalPrice: number | null,
+    stock: number,
+    imageUrl: string
+  ) => Promise<void>;
 }) {
   const [price, setPrice] = useState(String(variant.price));
+  const [originalPrice, setOriginalPrice] = useState(
+    variant.original_price ? String(variant.original_price) : ''
+  );
   const [stock, setStock] = useState(String(variant.stock));
+  const [imageUrl, setImageUrl] = useState(variant.image_url || '');
   const [saved, setSaved] = useState(false);
 
   const handleSave = async () => {
-    await onSave(variant.id, Number(price), Number(stock));
+    await onSave(
+      variant.id,
+      Number(price),
+      originalPrice ? Number(originalPrice) : null,
+      Number(stock),
+      imageUrl
+    );
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
   };
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
-      <div className="flex items-center gap-2 min-w-44">
-        <span
-          className="h-4 w-4 rounded-full border border-slate-300"
-          style={{ backgroundColor: variant.color_hex }}
-        />
-        <div>
-          <div className="font-bold text-slate-900">
-            {variant.color} • {variant.ram}/{variant.storage}
+    <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 min-w-44">
+          <span
+            className="h-4 w-4 rounded-full border border-slate-300"
+            style={{ backgroundColor: variant.color_hex }}
+          />
+          <div>
+            <div className="font-bold text-slate-900">
+              {variant.color} • {variant.ram}/{variant.storage}
+            </div>
+            <div className="font-mono text-slate-400">Mã: {variant.sku}</div>
           </div>
-          <div className="font-mono text-slate-400">Mã: {variant.sku}</div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="text-slate-500">Giá bán:</label>
+          <input
+            type="number"
+            value={price}
+            onChange={(e) => setPrice(e.target.value)}
+            className="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1 font-semibold"
+          />
+          <label className="text-slate-500">Giá gốc:</label>
+          <input
+            type="number"
+            value={originalPrice}
+            onChange={(e) => setOriginalPrice(e.target.value)}
+            className="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1 font-semibold"
+          />
+          <label className="text-slate-500">Kho:</label>
+          <input
+            type="number"
+            min={0}
+            value={stock}
+            onChange={(e) => setStock(e.target.value)}
+            className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-semibold"
+          />
+          <button
+            onClick={handleSave}
+            className="rounded-lg bg-blue-600 px-3 py-1.5 font-bold text-white hover:bg-blue-700"
+          >
+            {saved ? 'Đã lưu!' : 'Cập nhật'}
+          </button>
         </div>
       </div>
 
       <div className="flex items-center gap-2">
-        <label className="text-slate-500">Giá:</label>
+        <label className="text-slate-500 shrink-0">Đường dẫn ảnh:</label>
         <input
-          type="number"
-          value={price}
-          onChange={(e) => setPrice(e.target.value)}
-          className="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1 font-semibold"
+          type="text"
+          value={imageUrl}
+          onChange={(e) => setImageUrl(e.target.value)}
+          placeholder="/images/phones/variants/..."
+          className="flex-1 rounded-lg border border-slate-300 bg-white px-2.5 py-1 font-mono text-[11px]"
         />
-        <label className="text-slate-500">Kho:</label>
-        <input
-          type="number"
-          min={0}
-          value={stock}
-          onChange={(e) => setStock(e.target.value)}
-          className="w-16 rounded-lg border border-slate-300 bg-white px-2 py-1 text-center font-semibold"
-        />
-        <button
-          onClick={handleSave}
-          className="rounded-lg bg-blue-600 px-3 py-1.5 font-bold text-white hover:bg-blue-700"
-        >
-          {saved ? 'Đã lưu!' : 'Cập nhật'}
-        </button>
       </div>
     </div>
   );
