@@ -31,3 +31,10 @@ npx wrangler secret put JWT_SECRET
 npx wrangler secret put TURNSTILE_SECRET_KEY
 npx wrangler secret put K6_LOADTEST_BYPASS_KEY
 ```
+
+## 5. Chạy kiểm thử tải k6
+```bash
+k6 run -e K6_LOADTEST_BYPASS_KEY="<your-secret-key>" k6/01-browse-cache.js
+k6 run -e K6_LOADTEST_BYPASS_KEY="<your-secret-key>" k6/02-atomic-order.js
+k6 run k6/03-rate-limit.js
+```
