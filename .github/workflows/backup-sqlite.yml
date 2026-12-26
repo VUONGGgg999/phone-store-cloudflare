@@ -1,0 +1,42 @@
+name: Backup SQLite Database from VPS
+
+on:
+  schedule:
+    - cron: '0 2 * * *'
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Stream WAL-safe SQLite backup from VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PASSWORD: ${{ secrets.VPS_PASSWORD }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          set -e
+          BACKUP_FILE="backup-phonestore-$(date +%F-%H%M).db.gz"
+          REMOTE_CMD="cd /opt/vuongmobile && docker compose exec -T app node dist-server/backup.js /tmp/backup.db >/dev/null && docker compose exec -T app sh -c 'gzip -c /tmp/backup.db && rm -f /tmp/backup.db'"
+
+          if [ -n "$VPS_SSH_KEY" ]; then
+            mkdir -p ~/.ssh
+            printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+            chmod 600 ~/.ssh/id_deploy
+            ssh -i ~/.ssh/id_deploy -o StrictHostKeyChecking=no "${VPS_USER}@${VPS_HOST}" "$REMOTE_CMD" > "$BACKUP_FILE"
+          else
+            sudo apt-get update -qq && sudo apt-get install -y -qq sshpass
+            export SSHPASS="$VPS_PASSWORD"
+            sshpass -e ssh -o StrictHostKeyChecking=no "${VPS_USER}@${VPS_HOST}" "$REMOTE_CMD" > "$BACKUP_FILE"
+          fi
+
+          ls -lh "$BACKUP_FILE"
+          gzip -t "$BACKUP_FILE"
+
+      - name: Upload SQLite backup artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sqlite-backup-${{ github.run_number }}
+          path: backup-phonestore-*.db.gz
+          retention-days: 14

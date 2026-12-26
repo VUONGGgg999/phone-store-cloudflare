@@ -5,8 +5,18 @@ import { Counter } from 'k6/metrics';
 const BASE_URL = __ENV.BASE_URL || 'https://vuong-ty.id.vn';
 const LOADTEST_KEY = __ENV.K6_LOADTEST_BYPASS_KEY || '';
 
-const cacheHit = new Counter('kv_cache_hit');
-const cacheMiss = new Counter('kv_cache_miss');
+const cacheHit = new Counter('redis_cache_hit');
+const cacheMiss = new Counter('redis_cache_miss');
+
+function getHeader(headers, name) {
+  const lower = name.toLowerCase();
+  for (const key of Object.keys(headers)) {
+    if (key.toLowerCase() === lower) {
+      return headers[key];
+    }
+  }
+  return '';
+}
 
 export const options = {
   stages: [
@@ -37,14 +47,20 @@ export default function () {
     },
   });
 
+  const xCache = getHeader(res.headers, 'x-cache');
+  const cfRay = getHeader(res.headers, 'cf-ray');
+  const serverHdr = getHeader(res.headers, 'server');
+
   check(res, {
     'status is 200': (r) => r.status === 200,
-    'has X-Cache header': (r) => r.headers['X-Cache'] === 'HIT' || r.headers['X-Cache'] === 'MISS',
+    'has X-Cache header (HIT/MISS)': () => xCache === 'HIT' || xCache === 'MISS',
+    'proxied via Cloudflare (cf-ray)': () =>
+      Boolean(cfRay) && String(serverHdr).toLowerCase().includes('cloudflare'),
   });
 
-  if (res.headers['X-Cache'] === 'HIT') {
+  if (xCache === 'HIT') {
     cacheHit.add(1);
-  } else if (res.headers['X-Cache'] === 'MISS') {
+  } else if (xCache === 'MISS') {
     cacheMiss.add(1);
   }
 

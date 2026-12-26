@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-server
+data
+.git
+.github
+.wrangler
+.dev.vars
+.env
+docs
+k6
+nginx/ssl
+*.docx
+*.pdf
+*.db
+*.db-wal
+*.db-shm

@@ -1,9 +1,11 @@
 import { Hono } from 'hono';
-import { getProductsCacheVersion } from '../cache';
-import { rateLimit } from '../middleware';
-import type { AppVariables, Env } from '../types';
+import { getProductsCacheVersion } from '../cache.js';
+import { getDb } from '../db.js';
+import { rateLimit } from '../middleware.js';
+import { cacheGet, cacheSet } from '../redis.js';
+import type { AppVariables } from '../types.js';
 
-export const productRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const productRoutes = new Hono<{ Variables: AppVariables }>();
 
 productRoutes.use('*', rateLimit('read', 120, 60));
 
@@ -42,22 +44,22 @@ interface VariantRow {
   image_url: string | null;
 }
 
-async function attachVariants(db: D1Database, products: ProductRow[]) {
+function attachVariants(products: ProductRow[]) {
   if (products.length === 0) return [];
+  const db = getDb();
   const ids = products.map((p) => p.id);
   const placeholders = ids.map(() => '?').join(',');
-  const variantsRes = await db
+  const variants = db
     .prepare(
       `SELECT id, product_id, sku, color, color_hex, ram, storage, price, original_price, stock, image_url
        FROM product_variants
        WHERE product_id IN (${placeholders})
        ORDER BY price ASC`
     )
-    .bind(...ids)
-    .all<VariantRow>();
+    .all(...ids) as VariantRow[];
 
   const byProduct = new Map<string, VariantRow[]>();
-  for (const v of variantsRes.results) {
+  for (const v of variants) {
     const arr = byProduct.get(v.product_id) || [];
     arr.push(v);
     byProduct.set(v.product_id, arr);
@@ -71,37 +73,39 @@ async function attachVariants(db: D1Database, products: ProductRow[]) {
 }
 
 productRoutes.get('/categories', async (c) => {
-  const res = await c.env.DB.prepare(
-    'SELECT id, name, slug, description FROM categories ORDER BY name ASC'
-  ).all();
-  return c.json({ categories: res.results });
+  const categories = getDb()
+    .prepare('SELECT id, name, slug, description FROM categories ORDER BY name ASC')
+    .all();
+  return c.json({ categories });
 });
 
 productRoutes.get('/featured', async (c) => {
   const cacheKey = 'v4:cache:products:featured';
-  const cached = await c.env.CACHE_KV.get(cacheKey);
+  const cached = await cacheGet(cacheKey);
   if (cached) {
     c.header('X-Cache', 'HIT');
     return c.json(JSON.parse(cached));
   }
 
-  const res = await c.env.DB.prepare(
-    `SELECT p.*, c.name AS category_name, c.slug AS category_slug,
-            COALESCE(MIN(v.price), 0) AS min_price,
-            COALESCE(MAX(v.price), 0) AS max_price,
-            COALESCE(SUM(v.stock), 0) AS total_stock
-     FROM products p
-     JOIN categories c ON p.category_id = c.id
-     LEFT JOIN product_variants v ON p.id = v.product_id
-     WHERE p.is_active = 1 AND p.is_featured = 1
-     GROUP BY p.id
-     ORDER BY p.sold_count DESC, p.created_at DESC
-     LIMIT 8`
-  ).all<ProductRow>();
+  const rows = getDb()
+    .prepare(
+      `SELECT p.*, c.name AS category_name, c.slug AS category_slug,
+              COALESCE(MIN(v.price), 0) AS min_price,
+              COALESCE(MAX(v.price), 0) AS max_price,
+              COALESCE(SUM(v.stock), 0) AS total_stock
+       FROM products p
+       JOIN categories c ON p.category_id = c.id
+       LEFT JOIN product_variants v ON p.id = v.product_id
+       WHERE p.is_active = 1 AND p.is_featured = 1
+       GROUP BY p.id
+       ORDER BY p.sold_count DESC, p.created_at DESC
+       LIMIT 8`
+    )
+    .all() as ProductRow[];
 
-  const items = await attachVariants(c.env.DB, res.results);
+  const items = attachVariants(rows);
   const payload = { products: items };
-  await c.env.CACHE_KV.put(cacheKey, JSON.stringify(payload), { expirationTtl: 180 });
+  await cacheSet(cacheKey, JSON.stringify(payload), 180);
   c.header('X-Cache', 'MISS');
   return c.json(payload);
 });
@@ -115,9 +119,9 @@ productRoutes.get('/', async (c) => {
   const storage = (c.req.query('storage') || '').trim();
   const sort = c.req.query('sort') || 'featured';
 
-  const ver = await getProductsCacheVersion(c.env.CACHE_KV);
+  const ver = await getProductsCacheVersion();
   const cacheKey = `v4:cache:products:list:v${ver}:${q}:${brand}:${minPrice ?? ''}:${maxPrice ?? ''}:${ram}:${storage}:${sort}`;
-  const cached = await c.env.CACHE_KV.get(cacheKey);
+  const cached = await cacheGet(cacheKey);
   if (cached) {
     c.header('X-Cache', 'HIT');
     return c.json(JSON.parse(cached));
@@ -136,19 +140,27 @@ productRoutes.get('/', async (c) => {
     params.push(brand);
   }
   if (ram) {
-    conditions.push('EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.ram = ?)');
+    conditions.push(
+      'EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.ram = ?)'
+    );
     params.push(ram);
   }
   if (storage) {
-    conditions.push('EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.storage = ?)');
+    conditions.push(
+      'EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.storage = ?)'
+    );
     params.push(storage);
   }
   if (minPrice !== null && !Number.isNaN(minPrice)) {
-    conditions.push('EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.price >= ?)');
+    conditions.push(
+      'EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.price >= ?)'
+    );
     params.push(minPrice);
   }
   if (maxPrice !== null && !Number.isNaN(maxPrice)) {
-    conditions.push('EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.price <= ?)');
+    conditions.push(
+      'EXISTS (SELECT 1 FROM product_variants pv WHERE pv.product_id = p.id AND pv.price <= ?)'
+    );
     params.push(maxPrice);
   }
 
@@ -171,11 +183,11 @@ productRoutes.get('/', async (c) => {
     ORDER BY ${orderBy}
   `;
 
-  const res = await c.env.DB.prepare(sql).bind(...params).all<ProductRow>();
-  const products = await attachVariants(c.env.DB, res.results);
+  const rows = getDb().prepare(sql).all(...params) as ProductRow[];
+  const products = attachVariants(rows);
   const payload = { products, total: products.length };
 
-  await c.env.CACHE_KV.put(cacheKey, JSON.stringify(payload), { expirationTtl: 120 });
+  await cacheSet(cacheKey, JSON.stringify(payload), 120);
   c.header('X-Cache', 'MISS');
   return c.json(payload);
 });
@@ -183,51 +195,52 @@ productRoutes.get('/', async (c) => {
 productRoutes.get('/:id', async (c) => {
   const id = c.req.param('id');
   const cacheKey = `v4:cache:product:${id}`;
-  const cached = await c.env.CACHE_KV.get(cacheKey);
+  const cached = await cacheGet(cacheKey);
   if (cached) {
     c.header('X-Cache', 'HIT');
     return c.json(JSON.parse(cached));
   }
 
-  const product = await c.env.DB.prepare(
-    `SELECT p.*, c.name AS category_name, c.slug AS category_slug,
-            COALESCE(MIN(v.price), 0) AS min_price,
-            COALESCE(MAX(v.price), 0) AS max_price,
-            COALESCE(SUM(v.stock), 0) AS total_stock
-     FROM products p
-     JOIN categories c ON p.category_id = c.id
-     LEFT JOIN product_variants v ON p.id = v.product_id
-     WHERE (p.id = ? OR p.slug = ?) AND p.is_active = 1
-     GROUP BY p.id`
-  )
-    .bind(id, id)
-    .first<ProductRow>();
+  const db = getDb();
+  const product = db
+    .prepare(
+      `SELECT p.*, c.name AS category_name, c.slug AS category_slug,
+              COALESCE(MIN(v.price), 0) AS min_price,
+              COALESCE(MAX(v.price), 0) AS max_price,
+              COALESCE(SUM(v.stock), 0) AS total_stock
+       FROM products p
+       JOIN categories c ON p.category_id = c.id
+       LEFT JOIN product_variants v ON p.id = v.product_id
+       WHERE (p.id = ? OR p.slug = ?) AND p.is_active = 1
+       GROUP BY p.id`
+    )
+    .get(id, id) as ProductRow | undefined;
 
   if (!product) {
     return c.json({ error: 'Không tìm thấy sản phẩm.' }, 404);
   }
 
-  const [enriched] = await attachVariants(c.env.DB, [product]);
+  const [enriched] = attachVariants([product]);
 
-  const relatedRes = await c.env.DB.prepare(
-    `SELECT p.*, c.name AS category_name, c.slug AS category_slug,
-            COALESCE(MIN(v.price), 0) AS min_price,
-            COALESCE(MAX(v.price), 0) AS max_price,
-            COALESCE(SUM(v.stock), 0) AS total_stock
-     FROM products p
-     JOIN categories c ON p.category_id = c.id
-     LEFT JOIN product_variants v ON p.id = v.product_id
-     WHERE p.category_id = ? AND p.id != ? AND p.is_active = 1
-     GROUP BY p.id
-     ORDER BY p.sold_count DESC
-     LIMIT 4`
-  )
-    .bind(product.category_id, product.id)
-    .all<ProductRow>();
+  const relatedRows = db
+    .prepare(
+      `SELECT p.*, c.name AS category_name, c.slug AS category_slug,
+              COALESCE(MIN(v.price), 0) AS min_price,
+              COALESCE(MAX(v.price), 0) AS max_price,
+              COALESCE(SUM(v.stock), 0) AS total_stock
+       FROM products p
+       JOIN categories c ON p.category_id = c.id
+       LEFT JOIN product_variants v ON p.id = v.product_id
+       WHERE p.category_id = ? AND p.id != ? AND p.is_active = 1
+       GROUP BY p.id
+       ORDER BY p.sold_count DESC
+       LIMIT 4`
+    )
+    .all(product.category_id, product.id) as ProductRow[];
 
-  const related = await attachVariants(c.env.DB, relatedRes.results);
+  const related = attachVariants(relatedRows);
   const payload = { product: enriched, related };
-  await c.env.CACHE_KV.put(cacheKey, JSON.stringify(payload), { expirationTtl: 300 });
+  await cacheSet(cacheKey, JSON.stringify(payload), 300);
   c.header('X-Cache', 'MISS');
   return c.json(payload);
 });

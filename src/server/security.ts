@@ -1,5 +1,6 @@
 import { sign, verify } from 'hono/jwt';
-import type { AuthUser, Env } from './types';
+import type { AppConfig } from './env.js';
+import type { AuthUser } from './types.js';
 
 const PBKDF2_ITERATIONS = 100_000;
 
@@ -21,7 +22,7 @@ function fromHex(hex: string): Uint8Array<ArrayBuffer> {
  * Hash a password using Web Crypto API PBKDF2-SHA256 (100,000 iterations + 16-byte random salt).
  */
 export async function hashPassword(password: string): Promise<string> {
-  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const salt = crypto.getRandomValues(new Uint8Array(new ArrayBuffer(16)));
   const keyMaterial = await crypto.subtle.importKey(
     'raw',
     new TextEncoder().encode(password),
@@ -89,7 +90,7 @@ export async function createJwt(user: AuthUser, secret: string): Promise<string>
       role: user.role,
       full_name: user.full_name,
       iat: now,
-      exp: now + 60 * 60 * 24 * 7, // 7 days
+      exp: now + 60 * 60 * 24 * 7,
     },
     secret,
     'HS256'
@@ -116,13 +117,13 @@ export async function verifyJwt(token: string, secret: string): Promise<AuthUser
 export async function verifyTurnstile(
   token: string | undefined,
   remoteIp: string | null,
-  env: Env,
+  config: AppConfig,
   loadtestHeader?: string | null
 ): Promise<{ ok: boolean; error?: string }> {
   if (
-    env.K6_LOADTEST_BYPASS_KEY &&
+    config.k6LoadtestBypassKey &&
     loadtestHeader &&
-    loadtestHeader === env.K6_LOADTEST_BYPASS_KEY
+    loadtestHeader === config.k6LoadtestBypassKey
   ) {
     return { ok: true };
   }
@@ -132,7 +133,7 @@ export async function verifyTurnstile(
   }
 
   const formData = new URLSearchParams();
-  formData.append('secret', env.TURNSTILE_SECRET_KEY);
+  formData.append('secret', config.turnstileSecretKey);
   formData.append('response', token);
   if (remoteIp) {
     formData.append('remoteip', remoteIp);

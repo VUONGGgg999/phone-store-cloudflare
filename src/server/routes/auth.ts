@@ -1,19 +1,24 @@
+import crypto from 'node:crypto';
 import { Hono } from 'hono';
-import { rateLimit, requireAuth } from '../middleware';
-import { createJwt, hashPassword, verifyPassword, verifyTurnstile } from '../security';
-import type { AppVariables, Env } from '../types';
+import { getDb } from '../db.js';
+import { getConfig } from '../env.js';
+import { getClientIp, rateLimit, requireAuth } from '../middleware.js';
+import { createJwt, hashPassword, verifyPassword, verifyTurnstile } from '../security.js';
+import type { AppVariables } from '../types.js';
 
-export const authRoutes = new Hono<{ Bindings: Env; Variables: AppVariables }>();
+export const authRoutes = new Hono<{ Variables: AppVariables }>();
 
 authRoutes.post('/register', rateLimit('auth_order', 10, 60), async (c) => {
-  const body = await c.req.json<{
-    email?: string;
-    password?: string;
-    fullName?: string;
-    phone?: string;
-    address?: string;
-    turnstileToken?: string;
-  }>().catch(() => null);
+  const body = await c.req
+    .json<{
+      email?: string;
+      password?: string;
+      fullName?: string;
+      phone?: string;
+      address?: string;
+      turnstileToken?: string;
+    }>()
+    .catch(() => null);
 
   if (!body || !body.email || !body.password || !body.fullName) {
     return c.json({ error: 'Vui lòng nhập đầy đủ họ tên, email và mật khẩu.' }, 400);
@@ -27,19 +32,19 @@ authRoutes.post('/register', rateLimit('auth_order', 10, 60), async (c) => {
     return c.json({ error: 'Mật khẩu phải có ít nhất 6 ký tự.' }, 400);
   }
 
+  const config = getConfig();
   const tsCheck = await verifyTurnstile(
     body.turnstileToken,
-    c.req.header('CF-Connecting-IP') || null,
-    c.env,
+    getClientIp(c),
+    config,
     c.req.header('X-Loadtest-Key')
   );
   if (!tsCheck.ok) {
     return c.json({ error: tsCheck.error }, 400);
   }
 
-  const existing = await c.env.DB.prepare('SELECT id FROM users WHERE email = ?')
-    .bind(email)
-    .first();
+  const db = getDb();
+  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
   if (existing) {
     return c.json({ error: 'Email này đã được đăng ký.' }, 409);
   }
@@ -47,19 +52,17 @@ authRoutes.post('/register', rateLimit('auth_order', 10, 60), async (c) => {
   const userId = `usr-${crypto.randomUUID()}`;
   const passwordHash = await hashPassword(body.password);
 
-  await c.env.DB.prepare(
+  db.prepare(
     'INSERT INTO users (id, email, password_hash, full_name, phone, address, role) VALUES (?, ?, ?, ?, ?, ?, ?)'
-  )
-    .bind(
-      userId,
-      email,
-      passwordHash,
-      body.fullName.trim(),
-      body.phone?.trim() || null,
-      body.address?.trim() || null,
-      'customer'
-    )
-    .run();
+  ).run(
+    userId,
+    email,
+    passwordHash,
+    body.fullName.trim(),
+    body.phone?.trim() || null,
+    body.address?.trim() || null,
+    'customer'
+  );
 
   const user = {
     sub: userId,
@@ -67,7 +70,7 @@ authRoutes.post('/register', rateLimit('auth_order', 10, 60), async (c) => {
     role: 'customer' as const,
     full_name: body.fullName.trim(),
   };
-  const token = await createJwt(user, c.env.JWT_SECRET);
+  const token = await createJwt(user, config.jwtSecret);
 
   return c.json(
     {
@@ -86,20 +89,23 @@ authRoutes.post('/register', rateLimit('auth_order', 10, 60), async (c) => {
 });
 
 authRoutes.post('/login', rateLimit('auth_order', 10, 60), async (c) => {
-  const body = await c.req.json<{
-    email?: string;
-    password?: string;
-    turnstileToken?: string;
-  }>().catch(() => null);
+  const body = await c.req
+    .json<{
+      email?: string;
+      password?: string;
+      turnstileToken?: string;
+    }>()
+    .catch(() => null);
 
   if (!body || !body.email || !body.password) {
     return c.json({ error: 'Vui lòng nhập email và mật khẩu.' }, 400);
   }
 
+  const config = getConfig();
   const tsCheck = await verifyTurnstile(
     body.turnstileToken,
-    c.req.header('CF-Connecting-IP') || null,
-    c.env,
+    getClientIp(c),
+    config,
     c.req.header('X-Loadtest-Key')
   );
   if (!tsCheck.ok) {
@@ -107,19 +113,21 @@ authRoutes.post('/login', rateLimit('auth_order', 10, 60), async (c) => {
   }
 
   const email = body.email.trim().toLowerCase();
-  const row = await c.env.DB.prepare(
-    'SELECT id, email, password_hash, full_name, phone, address, role FROM users WHERE email = ?'
-  )
-    .bind(email)
-    .first<{
-      id: string;
-      email: string;
-      password_hash: string;
-      full_name: string;
-      phone: string | null;
-      address: string | null;
-      role: 'customer' | 'admin';
-    }>();
+  const row = getDb()
+    .prepare(
+      'SELECT id, email, password_hash, full_name, phone, address, role FROM users WHERE email = ?'
+    )
+    .get(email) as
+    | {
+        id: string;
+        email: string;
+        password_hash: string;
+        full_name: string;
+        phone: string | null;
+        address: string | null;
+        role: 'customer' | 'admin';
+      }
+    | undefined;
 
   if (!row || !(await verifyPassword(body.password, row.password_hash))) {
     return c.json({ error: 'Email hoặc mật khẩu không chính xác.' }, 401);
@@ -132,7 +140,7 @@ authRoutes.post('/login', rateLimit('auth_order', 10, 60), async (c) => {
       role: row.role,
       full_name: row.full_name,
     },
-    c.env.JWT_SECRET
+    config.jwtSecret
   );
 
   return c.json({
@@ -150,11 +158,9 @@ authRoutes.post('/login', rateLimit('auth_order', 10, 60), async (c) => {
 
 authRoutes.get('/me', requireAuth, async (c) => {
   const authUser = c.get('user');
-  const row = await c.env.DB.prepare(
-    'SELECT id, email, full_name, phone, address, role, created_at FROM users WHERE id = ?'
-  )
-    .bind(authUser.sub)
-    .first();
+  const row = getDb()
+    .prepare('SELECT id, email, full_name, phone, address, role, created_at FROM users WHERE id = ?')
+    .get(authUser.sub);
 
   if (!row) {
     return c.json({ error: 'Không tìm thấy tài khoản.' }, 404);
@@ -164,25 +170,29 @@ authRoutes.get('/me', requireAuth, async (c) => {
 
 authRoutes.put('/me', requireAuth, async (c) => {
   const authUser = c.get('user');
-  const body = await c.req.json<{
-    full_name?: string;
-    phone?: string;
-    address?: string;
-  }>().catch(() => null);
+  const body = await c.req
+    .json<{
+      full_name?: string;
+      phone?: string;
+      address?: string;
+    }>()
+    .catch(() => null);
 
   if (!body || !body.full_name?.trim()) {
     return c.json({ error: 'Họ tên không được để trống.' }, 400);
   }
 
-  await c.env.DB.prepare('UPDATE users SET full_name = ?, phone = ?, address = ? WHERE id = ?')
-    .bind(body.full_name.trim(), body.phone?.trim() || null, body.address?.trim() || null, authUser.sub)
-    .run();
+  const db = getDb();
+  db.prepare('UPDATE users SET full_name = ?, phone = ?, address = ? WHERE id = ?').run(
+    body.full_name.trim(),
+    body.phone?.trim() || null,
+    body.address?.trim() || null,
+    authUser.sub
+  );
 
-  const updated = await c.env.DB.prepare(
-    'SELECT id, email, full_name, phone, address, role, created_at FROM users WHERE id = ?'
-  )
-    .bind(authUser.sub)
-    .first();
+  const updated = db
+    .prepare('SELECT id, email, full_name, phone, address, role, created_at FROM users WHERE id = ?')
+    .get(authUser.sub);
 
   return c.json({ user: updated });
 });
